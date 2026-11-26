@@ -1,0 +1,108 @@
+# Architecture
+
+TradeGuard is one Node.js process (Express + a `ws` WebSocket server) in front of one PostgreSQL
+database. The app is deliberately small. The test system around it is the real subject of the repo.
+
+## Components
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    UI[Browser UI<br/>app/public]
+    T[Playwright tests<br/>UI / API / DB / WS]
+    K[k6 scripts]
+  end
+
+  subgraph App[Node.js app]
+    R[Express routes<br/>auth, market, orders,<br/>portfolio, test-hooks]
+    OS[orderService]
+    FS[fundsService]
+    ME[matchingEngine]
+    PF[priceFeed]
+    WS[WebSocket server]
+  end
+
+  DB[(PostgreSQL 16)]
+
+  UI -- HTTP + JWT --> R
+  UI -- ticks --- WS
+  T --> R
+  T --- WS
+  T -- direct SQL checks --> DB
+  K --> R
+
+  R --> OS --> FS
+  OS --> DB
+  FS --> DB
+  PF -- every 1s --> ME
+  PF --> WS
+  PF --> DB
+  ME --> OS
+```
+
+| Component        | Job                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| Express routes   | HTTP API. Validates input, checks the JWT, calls services.                                     |
+| orderService     | Validates orders against domain rules, writes orders and order_events.                         |
+| fundsService     | Blocks, releases and debits money. Always inside the caller's transaction.                     |
+| priceFeed        | Moves each symbol's price every second (random walk, tick size, circuit limits).               |
+| matchingEngine   | On every tick, checks live orders for that symbol and executes or triggers them.               |
+| WebSocket server | Pushes ticks to clients that subscribed to a symbol.                                           |
+| Test hooks       | `/test/*` routes to reset data, set prices and pause the feed. Only on when `TEST_HOOKS=true`. |
+
+## Placing an order (BUY LIMIT)
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as POST /orders
+  participant O as orderService
+  participant DB as PostgreSQL
+
+  C->>R: { symbol, side: BUY, type: LIMIT, qty, price } + JWT
+  R->>R: verify JWT, validate shape (400 on bad input)
+  R->>O: placeOrder(userId, input)
+  O->>DB: BEGIN
+  O->>DB: SELECT ... FROM funds WHERE user_id = $1 FOR UPDATE
+  alt not enough available funds
+    O->>DB: INSERT orders (REJECTED), INSERT order_events
+    O->>DB: COMMIT
+    O-->>C: 422 insufficient funds
+  else enough funds
+    O->>DB: UPDATE funds: available -= qty*price, blocked += qty*price
+    O->>DB: INSERT orders (OPEN), INSERT order_events (NULL -> OPEN)
+    O->>DB: COMMIT
+    O-->>C: 201 { orderId, status: OPEN }
+  end
+```
+
+Later, when a tick arrives with LTP at or below the limit price, the matching engine runs a second
+transaction: lock the funds row, move the blocked amount to a debit, set the order to EXECUTED,
+insert a trade, update holdings and write the order event.
+
+The `FOR UPDATE` lock is the important part. Two requests from the same user cannot both read the
+same balance and both spend it. `BUG_NO_ROW_LOCK` removes this lock so the concurrency tests can
+show the difference.
+
+## Price ticks over WebSocket
+
+```mermaid
+sequenceDiagram
+  participant PF as priceFeed
+  participant DB as PostgreSQL
+  participant ME as matchingEngine
+  participant WS as WebSocket server
+  participant C as Subscribed client
+
+  C->>WS: { action: subscribe, symbols: [NOVX] }
+  loop every 1s (unless paused)
+    PF->>PF: new ltp = round to tick(ltp * (1 + small random %)), clamp to circuit
+    PF->>DB: UPDATE prices SET ltp_paise, seq = seq + 1
+    PF->>ME: onTick(symbol, ltp)
+    PF->>WS: broadcast { symbol, ltp, seq, ts }
+    WS->>C: only to clients subscribed to that symbol
+  end
+```
+
+`POST /test/price` goes through the same path as a normal tick, so a test that sets a price sees
+the same broadcast and matching behaviour as a real tick.
