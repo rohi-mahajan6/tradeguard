@@ -1,0 +1,27 @@
+{
+  "name": "tradeguard",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "app"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write app docs \"*.{js,json,yml}\"",
+    "format:check": "prettier --check app docs \"*.{js,json,yml}\"",
+    "typecheck": "tsc -p app --noEmit",
+    "db:migrate": "npm run migrate -w app"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.46.0"
+  }
+}
