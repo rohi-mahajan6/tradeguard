@@ -27,6 +27,9 @@ jobs:
         run: docker compose up -d --build --wait
       - name: run every test
         run: npm test
+      - name: classify the failures for the job summary
+        if: failure()
+        run: npm run classify-failures
       - name: app logs
         if: failure()
         run: docker compose logs app

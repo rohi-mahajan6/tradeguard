@@ -26,7 +26,8 @@
     "bug-hunt": "tsx tools/bug-hunt/run.ts",
     "perf:smoke": "docker compose run --rm --no-deps k6 run --quiet /perf/smoke.js",
     "perf:load": "docker compose run --rm --no-deps k6 run --quiet /perf/load.js",
-    "perf:ws": "docker compose run --rm --no-deps k6 run --quiet /perf/ws.js"
+    "perf:ws": "docker compose run --rm --no-deps k6 run --quiet /perf/ws.js",
+    "classify-failures": "tsx tools/failure-classifier/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
