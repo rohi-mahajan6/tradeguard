@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { findViolations, type Seed } from './invariants';
 
 // Same reason as the app: BIGINT paise values fit safely in a JS number.
 pg.types.setTypeParser(20, (value) => Number(value));
@@ -125,6 +126,15 @@ export class DbClient {
       expected: startingPaise + Number(rows[0]!.net),
       actual: funds.available + funds.blocked,
     };
+  }
+
+  violations(seed: Seed): Promise<string[]> {
+    return findViolations(this.pool, seed);
+  }
+
+  // Raw SQL for tests that deliberately corrupt data to prove a check catches it.
+  async execute(sql: string, params: unknown[] = []): Promise<void> {
+    await this.pool.query(sql, params);
   }
 
   close(): Promise<void> {

@@ -10,7 +10,6 @@ try {
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  globalSetup: './tests/global-setup.ts',
   // Tests share one database and one price feed, and each test resets both.
   // Running one at a time keeps that reset from wiping another test's data mid-run.
   workers: 1,

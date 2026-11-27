@@ -1,10 +1,11 @@
-import { test as base } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { ApiClient } from '../helpers/apiClient';
 import { DbClient } from '../helpers/dbClient';
 import { env } from '../helpers/env';
 import { TestHooks } from '../helpers/testHooks';
 import { Trader } from '../helpers/trader';
 import { WsClient } from '../helpers/wsClient';
+import { seed } from '../test-data/seed';
 
 type TestFixtures = {
   api: ApiClient;
@@ -15,6 +16,7 @@ type TestFixtures = {
 };
 
 type WorkerFixtures = {
+  appReady: void;
   db: DbClient;
 };
 
@@ -27,12 +29,15 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(new TestHooks(request));
   },
 
-  // auto: runs before every test even if the test does not ask for it.
-  // Reset re-seeds the database and resumes the feed, so no test depends on another.
+  // auto: runs around every test even if the test does not ask for it. Before: reset re-seeds
+  // the database and resumes the feed, so no test depends on another. After: the database must
+  // still agree with itself, so a bug that leaves bad data behind fails the test that caused it,
+  // even when that test never looked at the broken rows.
   cleanState: [
-    async ({ hooks }, use) => {
+    async ({ hooks, db }, use) => {
       await hooks.reset();
       await use();
+      expect(await db.violations(seed), 'database invariants after this test').toEqual([]);
     },
     { auto: true },
   ],
@@ -52,6 +57,24 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(async (username) => new Trader(request, username, await api.tokenFor(username)));
   },
 
+  // Checked once per worker, so a stopped app fails with one clear message instead of
+  // ECONNREFUSED in every test.
+  appReady: [
+    async ({}, use) => {
+      const health = await fetch(`${env.appUrl}/health`).catch((err: Error) => err);
+      if (health instanceof Error || !health.ok) {
+        throw new Error(
+          `app is not reachable at ${env.appUrl}. Start it with: docker compose up -d --build --wait`,
+        );
+      }
+      const reset = await fetch(`${env.appUrl}/test/reset`, { method: 'POST' });
+      if (reset.status === 404)
+        throw new Error('test hooks are off. Start the app with TEST_HOOKS=true');
+      await use();
+    },
+    { scope: 'worker', auto: true },
+  ],
+
   // One pool per worker, closed when the worker finishes.
   db: [
     async ({}, use) => {
@@ -63,4 +86,4 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 });
 
-export { expect } from '@playwright/test';
+export { expect };
