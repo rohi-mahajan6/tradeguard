@@ -91,3 +91,11 @@ npm run perf:load    # market readers, traders sharing funds rows, and logins, f
 Each script fails (exit code 99) when a threshold is crossed. The load test also checks after the run
 that every trader's funds came back to where they started, because a lost update is invisible in
 latency numbers.
+
+## Failure classifier
+
+After a failed run, `npm run classify-failures` reads `reports/playwright.json` and sorts each
+failure into a category (environment, server-error, auth, data-integrity, contract, websocket,
+ui-timeout, data-mismatch, assertion, test-code, unknown) with a hint on where to look first. It
+writes `reports/failure-summary.md`, and in CI it adds the same markdown to the job summary. The
+bug hunt labels its failures the same way.

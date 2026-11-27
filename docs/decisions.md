@@ -264,3 +264,25 @@ Trade-off: the load test does not catch `BUG_NO_ROW_LOCK`. All funds updates are
 (`available_paise = available_paise + $2`), so no update is lost; the missing lock only lets two
 requests both pass the funds check when a user is near their limit, and well-funded load users never
 get there. That race is covered by the concurrency tests, which aim at the limit on purpose.
+
+## 24. The failure classifier is a list of ordered rules
+
+`tools/failure-classifier` reads Playwright's JSON report and puts each failed test into one
+category: environment, server-error, auth, data-integrity, contract, websocket, ui-timeout,
+data-mismatch, assertion, test-code or unknown. The first rule that matches wins, and it looks at
+the test's first error only. CI writes the result to the job summary.
+
+Why ordered rules: they are easy to read, easy to test, and give the same answer every time. The
+order carries meaning: a 500 inside a status assertion is a server error, not a value mismatch,
+so the server-error rule runs first.
+
+Why the first error: a failing test usually fails the after-test invariant check as well. Matching
+on all errors put almost every money bug in data-integrity. The first error is the test's own
+failure; later errors are shown under it. data-integrity then means something specific: the
+test's own checks passed, but the database was left broken.
+
+The rules were written against real messages from this suite, collected by running it with bug
+toggles on, with the app stopped, and with a throwaway spec for UI timeouts and test-code crashes.
+Those messages are the unit test fixtures. The classifier always exits 0, because the test step
+has already failed the job; a new kind of failure shows up as unknown, which says a rule is
+missing.
