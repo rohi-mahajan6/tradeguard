@@ -232,3 +232,17 @@ the project fixtures, so they need no app, database or browser and run in about 
 
 Why: one runner and one report for every level. The "is the app up" check lives in a worker
 fixture rather than global setup, so unit tests can run with the app stopped.
+
+## 22. CI runs the same commands as a laptop
+
+All three workflows start the app with `docker compose up -d --build --wait` and run the same npm
+scripts I run locally. Pull requests run lint, types, unit tests and the `@smoke` and `@critical`
+tests. The full suite runs nightly and its Allure report is published to GitHub Pages, even when
+tests fail, because a red report is the one people need to read. The bug hunt runs weekly.
+
+Why: when CI and local runs use different setups, a CI failure turns into "works on my machine".
+Keeping the PR run to `@smoke` and `@critical` keeps feedback under about ten minutes.
+
+Trade-off: Allure 3 is a Node package, so the report needs no Java, but it brings in older
+`glob` and `minimatch` versions with moderate advisories. It only reads our own result files in
+CI, so I accepted that rather than force-upgrade its dependencies.

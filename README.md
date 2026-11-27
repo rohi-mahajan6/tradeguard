@@ -65,3 +65,15 @@ npm run lint && npm run format:check && npm run typecheck
 
 These test hooks exist only when `TEST_HOOKS=true`. Each run also writes `allure-results/` for an
 Allure report.
+
+## CI
+
+| Workflow                         | When                                  | What it runs                                                                                     |
+| -------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `.github/workflows/pr.yml`       | every pull request and push to `main` | lint, format, types, unit tests, then `@smoke` and `@critical` against the app in docker compose |
+| `.github/workflows/nightly.yml`  | every night, or by hand               | the whole suite, then the Allure report published to GitHub Pages                                |
+| `.github/workflows/bug-hunt.yml` | every Monday, or by hand              | `npm run bug-hunt`, with the result table in the job summary                                     |
+
+Every workflow uses standard GitHub runners and starts the app the same way as locally,
+with `docker compose up -d --build --wait`. GitHub Pages must be set to deploy from GitHub Actions
+(Settings, Pages, Source) before the nightly report can publish.
