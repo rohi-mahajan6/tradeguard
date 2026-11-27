@@ -16,7 +16,8 @@ type PriceRow = {
   updated_at: Date;
 };
 
-const listeners: ((tick: Tick) => void)[] = [];
+type TickListener = (tick: Tick) => void | Promise<void>;
+const listeners: TickListener[] = [];
 let timer: NodeJS.Timeout | undefined;
 let running = false;
 
@@ -38,8 +39,10 @@ function toTick(row: PriceRow): Tick {
   };
 }
 
-function publish(ticks: Tick[]): void {
-  for (const tick of ticks) for (const listener of listeners) listener(tick);
+// Awaited inside the write queue, so by the time a price write finishes, every listener
+// (including order matching) has handled it. A test that sets a price can check orders straight away.
+async function publish(ticks: Tick[]): Promise<void> {
+  for (const tick of ticks) for (const listener of listeners) await listener(tick);
 }
 
 async function savePrice(client: pg.PoolClient, symbol: string, ltpPaise: number): Promise<Tick> {
@@ -84,7 +87,7 @@ async function runTick(): Promise<void> {
   try {
     await enqueue(async () => {
       // The feed may have been paused while this tick waited in the queue.
-      if (running) publish(await moveAllPrices());
+      if (running) await publish(await moveAllPrices());
     });
   } catch (err) {
     console.error(`price feed tick failed: ${(err as Error).message}`);
@@ -93,7 +96,7 @@ async function runTick(): Promise<void> {
   if (running && !timer) scheduleTick();
 }
 
-export function onTick(listener: (tick: Tick) => void): void {
+export function onTick(listener: TickListener): void {
   listeners.push(listener);
 }
 
@@ -150,7 +153,7 @@ export async function setPrice(symbol: string, ltpPaise: number): Promise<SetPri
       }
       return { ok: true, tick: await savePrice(client, symbol, ltpPaise) };
     });
-    if (result.ok) publish([result.tick]);
+    if (result.ok) await publish([result.tick]);
     return result;
   });
 }
