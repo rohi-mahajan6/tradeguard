@@ -51,8 +51,27 @@ test.describe('orders page', { tag: ['@ui', '@orders'] }, () => {
       await expect(ordersPage.status(order.id)).toHaveText('EXECUTED');
       await expect(ordersPage.fill(order.id)).toHaveText('1230.00');
       await expect(ordersPage.cancelButton(order.id)).toHaveCount(0);
+      await expect(ordersPage.header.fundsBlocked, 'block turned into the debit').toHaveText(
+        '0.00',
+      );
+      await expect(ordersPage.header.fundsAvailable).toHaveText('87700.00');
     },
   );
+
+  test('a TRIGGER_PENDING stop-loss can be cancelled from the table', async ({
+    loginAs,
+    ordersPage,
+  }) => {
+    const trader = await loginAs(users.trader1.username);
+    const order = await trader.place(orders.slBuy('NOVX', 2, 126500, 126000));
+
+    await ordersPage.goto();
+    await expect(ordersPage.status(order.id)).toHaveText('TRIGGER_PENDING');
+    await ordersPage.cancel(order.id);
+
+    await expect(ordersPage.status(order.id)).toHaveText('CANCELLED');
+    await expect(ordersPage.header.fundsBlocked).toHaveText('0.00');
+  });
 
   test('a rejected order shows its reason and no cancel button', async ({
     loginAs,

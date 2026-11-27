@@ -81,6 +81,53 @@ test.describe('order form', { tag: ['@ui', '@orders'] }, () => {
     expect(await db.orderCount()).toBe(before);
   });
 
+  test(
+    'a BUY SL is placed as TRIGGER_PENDING and blocks qty x limit price',
+    {
+      tag: '@funds',
+    },
+    async ({ marketPage, db }) => {
+      await marketPage.orderForm.place({
+        symbol: 'NOVX',
+        side: 'BUY',
+        type: 'SL',
+        qty: '2',
+        price: '1265.00',
+        trigger: '1260.00',
+      });
+
+      await expect(marketPage.orderForm.message).toHaveText(/^Order \d+ TRIGGER_PENDING$/);
+      await expect(marketPage.header.fundsBlocked).toHaveText('2530.00');
+      await expect(marketPage.header.fundsAvailable).toHaveText('97470.00');
+      // The rupee text typed into the form must reach the API as exact paise.
+      const orderId = await marketPage.orderForm.placedOrderId();
+      expect(await db.orderStatus(orderId)).toEqual({
+        status: 'TRIGGER_PENDING',
+        blocked: 253_000,
+      });
+    },
+  );
+
+  test('a trigger price that is not a number is caught before sending', async ({
+    marketPage,
+    db,
+  }) => {
+    const before = await db.orderCount();
+    await marketPage.orderForm.place({
+      symbol: 'NOVX',
+      side: 'BUY',
+      type: 'SL',
+      qty: '1',
+      price: '1265.00',
+      trigger: '1260.999',
+    });
+
+    await expect(marketPage.orderForm.message).toHaveText(
+      'Trigger price must be an amount like 1250.05',
+    );
+    expect(await db.orderCount()).toBe(before);
+  });
+
   test('an invalid quantity shows the API message', async ({ marketPage }) => {
     await marketPage.orderForm.place({
       symbol: 'NOVX',
