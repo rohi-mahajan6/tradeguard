@@ -1,0 +1,24 @@
+import { defineConfig } from '@playwright/test';
+
+// Local runs read .env; CI sets the same variables directly, so a missing file is fine.
+try {
+  process.loadEnvFile('.env');
+} catch {
+  // no .env file
+}
+
+export default defineConfig({
+  testDir: './tests',
+  testMatch: '**/*.spec.ts',
+  globalSetup: './tests/global-setup.ts',
+  // Tests share one database and one price feed, and each test resets both.
+  // Running one at a time keeps that reset from wiping another test's data mid-run.
+  workers: 1,
+  fullyParallel: false,
+  retries: 0,
+  forbidOnly: !!process.env.CI,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: process.env.APP_URL ?? 'http://localhost:3000',
+  },
+});

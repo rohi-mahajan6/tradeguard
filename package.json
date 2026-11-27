@@ -10,21 +10,31 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "format": "prettier --write app docs \"*.{js,json,yml}\"",
-    "format:check": "prettier --check app docs \"*.{js,json,yml}\"",
-    "typecheck": "tsc -p app --noEmit",
+    "format": "prettier --write app docs tests \"*.{js,ts,json,yml}\"",
+    "format:check": "prettier --check app docs tests \"*.{js,ts,json,yml}\"",
+    "typecheck": "tsc -p app --noEmit && tsc -p tests --noEmit",
     "db:migrate": "npm run migrate -w app",
     "db:seed": "npm run seed -w app",
     "dev": "npm run dev -w app",
-    "watch-ticks": "npm run watch-ticks -w app --"
+    "watch-ticks": "npm run watch-ticks -w app --",
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:critical": "playwright test --grep @critical"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.65.1",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.0",
     "globals": "^16.5.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
     "prettier": "^3.6.0",
     "typescript": "^5.9.0",
-    "typescript-eslint": "^8.46.0"
+    "typescript-eslint": "^8.46.0",
+    "ws": "^8.23.0"
   }
 }
