@@ -81,3 +81,29 @@ short and removes a whole class of "the build is stale" problems while I change 
 
 Trade-off: startup is a little slower because files are compiled on load. For an app this size it
 is under a second.
+
+## 8. The database is the source of truth for prices
+
+Every feed tick reads the current prices from the `prices` table and writes the new ones back in
+one transaction. `seq` is increased in SQL (`seq = seq + 1 ... RETURNING`), not in a JavaScript
+counter.
+
+Why: the order engine (next phase) and the tests read prices from the database, so they must see
+exactly what was broadcast. `/test/reset` also resets prices and seq without any extra code,
+because there is no in-memory copy to forget.
+
+Trade-off: 8 small updates per second hit the database. That is nothing for Postgres, and if
+there were thousands of symbols I would batch them into one statement.
+
+## 9. Price writes run one at a time through an in-process queue
+
+Feed ticks, `/test/price` and the WebSocket subscribe snapshot all go through one promise chain.
+Each step commits, then broadcasts, before the next step starts.
+
+Why: without it, a feed tick and a `/test/price` call for the same symbol could commit in one
+order and broadcast in the other, and clients would see seq go backwards. That is exactly the
+defect `BUG_OUT_OF_ORDER_TICKS` simulates, so the real app must never do it by accident.
+
+Trade-off: this only works because there is one app process. With several instances I would need
+the ordering to come from the database, for example by publishing through Postgres
+`LISTEN/NOTIFY`.

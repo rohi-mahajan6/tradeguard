@@ -94,15 +94,40 @@ sequenceDiagram
   participant WS as WebSocket server
   participant C as Subscribed client
 
-  C->>WS: { action: subscribe, symbols: [NOVX] }
+  C->>WS: { type: subscribe, symbols: [NOVX] }
+  WS-->>C: { type: subscribed, symbols: [NOVX] }
+  WS-->>C: current tick for NOVX (snapshot)
   loop every 1s (unless paused)
     PF->>PF: new ltp = round to tick(ltp * (1 + small random %)), clamp to circuit
-    PF->>DB: UPDATE prices SET ltp_paise, seq = seq + 1
+    PF->>DB: UPDATE prices SET ltp_paise, seq = seq + 1 (one transaction for all symbols)
     PF->>ME: onTick(symbol, ltp)
-    PF->>WS: broadcast { symbol, ltp, seq, ts }
+    PF->>WS: broadcast { type: tick, symbol, ltp, seq, ts }
     WS->>C: only to clients subscribed to that symbol
   end
 ```
 
 `POST /test/price` goes through the same path as a normal tick, so a test that sets a price sees
-the same broadcast and matching behaviour as a real tick.
+the same broadcast and matching behaviour as a real tick. It works while the feed is paused, which
+is how tests get exact prices. `POST /test/reset` re-seeds prices (seq back to 0) and resumes the
+feed.
+
+### Message format
+
+Endpoint: `ws://localhost:3000/ws`. No token needed; market data is public.
+
+| Direction        | Message                                                                                | Notes                                                                |
+| ---------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| client to server | `{"type":"subscribe","symbols":["NOVX","ZENT"]}`                                       | Symbols are case-insensitive.                                        |
+| client to server | `{"type":"unsubscribe","symbols":["NOVX"]}`                                            |                                                                      |
+| server to client | `{"type":"subscribed","symbols":["NOVX","ZENT"]}`                                      | Lists only known symbols.                                            |
+| server to client | `{"type":"unsubscribed","symbols":["NOVX"]}`                                           |                                                                      |
+| server to client | `{"type":"tick","symbol":"NOVX","ltp":125615,"seq":2,"ts":"2026-11-27T04:26:10.172Z"}` | `ltp` in paise. The first tick after subscribe is the current price. |
+| server to client | `{"type":"error","message":"unknown symbol FAKE"}`                                     | Also sent for invalid JSON or a wrong message shape.                 |
+
+### Ordering guarantee
+
+For each symbol, `seq` goes up by exactly 1 on every price change, and a subscribed client receives
+the ticks in seq order with no repeats. Feed ticks, `/test/price` and the subscribe snapshot all
+run through one in-process queue, one at a time, and each broadcast happens after its commit. So
+the order clients see is the order the database committed. A test can assert that seq is strictly
+increasing, and `BUG_OUT_OF_ORDER_TICKS` will break exactly that.
