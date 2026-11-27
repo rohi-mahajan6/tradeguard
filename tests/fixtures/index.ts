@@ -70,6 +70,14 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           `app is not reachable at ${env.appUrl}. Start it with: docker compose up -d --build --wait`,
         );
       }
+      // A normal run against an app with a bug switched on would just look like a broken suite.
+      // Only the bug hunt (BUG_HUNT=1) runs tests against a deliberately broken app.
+      const { bugs } = (await health.json()) as { bugs: string[] };
+      if (bugs.length && process.env.BUG_HUNT !== '1') {
+        throw new Error(
+          `the app is running with bug toggles on: ${bugs.join(', ')}. Restart it with them off.`,
+        );
+      }
       const reset = await fetch(`${env.appUrl}/test/reset`, { method: 'POST' });
       if (reset.status === 404)
         throw new Error('test hooks are off. Start the app with TEST_HOOKS=true');
