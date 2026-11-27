@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { bugs } from '../bugs.js';
 import { pool, withTransaction } from '../db/pool.js';
 import {
   matchAction,
@@ -255,7 +256,8 @@ export async function cancelOrder(userId: number, orderId: number): Promise<Canc
       };
     }
     const released = order.blocked_paise;
-    if (released > 0) await releaseFunds(client, userId, released);
+    // BUG_CANCEL_NO_RELEASE: the order is cancelled but its money stays blocked.
+    if (released > 0 && !bugs.cancelNoRelease) await releaseFunds(client, userId, released);
     await setStatus(client, order, 'CANCELLED', 0);
     console.log(`order ${orderId} cancelled, released ${released}`);
     return { ok: true, order: toOrder((await readOrder(client, orderId))!) };
