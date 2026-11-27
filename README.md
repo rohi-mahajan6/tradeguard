@@ -59,7 +59,6 @@ npm run lint && npm run format:check && npm run typecheck
 - WebSocket waits resolve on the message itself. There are no fixed sleeps.
 - Expected values (circuit limits, P&L, average prices) are worked out by hand in
   `tests/test-data`, not computed with the app's own code.
-
 - After every test, SQL checks confirm the database still agrees with itself (funds, blocks,
   order events, trades, holdings). Every API response and WebSocket message is checked against a
   JSON Schema.
