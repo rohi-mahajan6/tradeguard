@@ -15,5 +15,33 @@ services:
       timeout: 3s
       retries: 15
 
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-tradeguard}:${POSTGRES_PASSWORD:-tradeguard}@postgres:5432/${POSTGRES_DB:-tradeguard}
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:-change-me-local-only}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      TEST_HOOKS: ${TEST_HOOKS:-true}
+    ports:
+      - '${PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The slim image has no curl, so use Node's built-in fetch.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   pgdata:
