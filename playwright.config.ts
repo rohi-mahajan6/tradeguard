@@ -21,6 +21,8 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never' }],
     ['allure-playwright', { resultsDir: 'allure-results' }],
+    // Read by tools/failure-classifier. Not in test-results/, which Playwright clears on every run.
+    ['json', { outputFile: 'reports/playwright.json' }],
   ],
   use: {
     baseURL: process.env.APP_URL ?? 'http://localhost:3000',
