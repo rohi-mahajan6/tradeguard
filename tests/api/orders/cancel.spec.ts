@@ -12,7 +12,7 @@ test.describe('cancel order', { tag: ['@orders', '@funds'] }, () => {
   test(
     'cancelling an OPEN BUY LIMIT releases exactly the blocked amount',
     {
-      tag: ['@smoke', '@critical'],
+      tag: ['@bug-cancel-no-release', '@smoke', '@critical'],
     },
     async ({ loginAs, db }) => {
       const trader = await loginAs(users.trader1.username);

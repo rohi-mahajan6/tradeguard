@@ -90,13 +90,17 @@ test.describe('protected routes', { tag: '@auth' }, () => {
     expect(res.status()).toBe(401);
   });
 
-  test('expired token is rejected', { tag: '@critical' }, async ({ api }) => {
-    const now = Math.floor(Date.now() / 1000);
-    const expired = jwt.sign({ sub: '1', iat: now - 120, exp: now - 60 }, env.jwtSecret);
-    const res = await api.me(expired);
-    expect(res.status()).toBe(401);
-    expect((await res.json()).error).toBe('token rejected: jwt expired');
-  });
+  test(
+    'expired token is rejected',
+    { tag: ['@critical', '@bug-token-no-expiry'] },
+    async ({ api }) => {
+      const now = Math.floor(Date.now() / 1000);
+      const expired = jwt.sign({ sub: '1', iat: now - 120, exp: now - 60 }, env.jwtSecret);
+      const res = await api.me(expired);
+      expect(res.status()).toBe(401);
+      expect((await res.json()).error).toBe('token rejected: jwt expired');
+    },
+  );
 
   test('token with a changed user id is rejected', { tag: '@critical' }, async ({ api }) => {
     const token = await api.tokenFor(users.trader1.username);

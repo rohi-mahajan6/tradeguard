@@ -38,7 +38,7 @@ test.describe('limit orders', { tag: ['@orders', '@funds'] }, () => {
   test(
     'BUY LIMIT executes when the price reaches the limit and the block becomes the debit',
     {
-      tag: ['@smoke', '@critical'],
+      tag: ['@bug-double-debit', '@smoke', '@critical'],
     },
     async ({ loginAs, hooks, db }) => {
       const trader = await loginAs(users.trader1.username);

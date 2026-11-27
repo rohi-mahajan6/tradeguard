@@ -10,7 +10,7 @@ test.describe('market orders', { tag: ['@orders', '@funds'] }, () => {
   test(
     'MARKET BUY fills at the current price and debits qty x price',
     {
-      tag: ['@smoke', '@critical'],
+      tag: ['@bug-double-debit', '@smoke', '@critical'],
     },
     async ({ loginAs, hooks, db }) => {
       await hooks.setPrice('NOVX', 124000);

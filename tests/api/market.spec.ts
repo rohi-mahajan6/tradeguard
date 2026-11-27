@@ -63,7 +63,7 @@ test.describe('market data', { tag: '@market' }, () => {
   test(
     'running feed moves prices and keeps them on tick and inside the circuit',
     {
-      tag: '@critical',
+      tag: ['@critical', '@bug-stale-price'],
     },
     async ({ api }) => {
       await expect

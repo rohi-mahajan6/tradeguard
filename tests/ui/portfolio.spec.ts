@@ -10,7 +10,7 @@ test.describe('portfolio page', { tag: ['@ui', '@portfolio'] }, () => {
 
   test(
     'shows seeded positions and P&L in rupees',
-    { tag: ['@smoke', '@critical'] },
+    { tag: ['@bug-pnl-rounding', '@smoke', '@critical'] },
     async ({ portfolioPage }) => {
       await portfolioPage.goto();
 

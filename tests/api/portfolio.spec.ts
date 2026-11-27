@@ -19,7 +19,7 @@ test.describe('portfolio', { tag: ['@portfolio', '@funds'] }, () => {
   test(
     'seeded holdings show average price, LTP and unrealized P&L',
     {
-      tag: ['@smoke', '@critical'],
+      tag: ['@bug-pnl-rounding', '@smoke', '@critical'],
     },
     async ({ loginAs }) => {
       const holder = await loginAs(users.holder1.username);

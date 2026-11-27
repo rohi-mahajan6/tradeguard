@@ -54,7 +54,7 @@ test.describe('login page', { tag: ['@ui', '@auth'] }, () => {
   test(
     'an expired token sends the user back to login with a message',
     {
-      tag: '@critical',
+      tag: ['@critical', '@bug-token-no-expiry'],
     },
     async ({ page, loginPage }) => {
       const now = Math.floor(Date.now() / 1000);

@@ -78,7 +78,7 @@ test.describe('live ticks', { tag: '@ws' }, () => {
   test(
     'ticks for a symbol arrive with seq increasing by exactly one',
     {
-      tag: '@critical',
+      tag: ['@critical', '@bug-out-of-order-ticks'],
     },
     async ({ openWs }) => {
       const ws = await openWs();
@@ -106,22 +106,26 @@ test.describe('live ticks', { tag: '@ws' }, () => {
     expect(new Date(tick.ts).toISOString()).toBe(tick.ts);
   });
 
-  test('every symbol keeps ticking (no stale symbol)', { tag: '@critical' }, async ({ openWs }) => {
-    const symbols = instruments.map((i) => i.symbol);
-    const ws = await openWs();
-    await ws.subscribe(symbols);
+  test(
+    'every symbol keeps ticking (no stale symbol)',
+    { tag: ['@critical', '@bug-stale-price'] },
+    async ({ openWs }) => {
+      const symbols = instruments.map((i) => i.symbol);
+      const ws = await openWs();
+      await ws.subscribe(symbols);
 
-    // Snapshot plus at least 2 live ticks each.
-    await ws.waitFor(
-      () => symbols.every((s) => ws.ticks(s).length >= 3),
-      'at least 3 ticks for every symbol',
-    );
-    for (const symbol of symbols) {
-      const ticks = ws.ticks(symbol);
-      expectConsecutiveSeq(ticks, symbol);
-      expect(ticks.at(-1)!.seq, `${symbol} seq should advance`).toBeGreaterThan(ticks[0]!.seq);
-    }
-  });
+      // Snapshot plus at least 2 live ticks each.
+      await ws.waitFor(
+        () => symbols.every((s) => ws.ticks(s).length >= 3),
+        'at least 3 ticks for every symbol',
+      );
+      for (const symbol of symbols) {
+        const ticks = ws.ticks(symbol);
+        expectConsecutiveSeq(ticks, symbol);
+        expect(ticks.at(-1)!.seq, `${symbol} seq should advance`).toBeGreaterThan(ticks[0]!.seq);
+      }
+    },
+  );
 
   test('a client only receives ticks for the symbols it subscribed to', async ({ openWs }) => {
     const ws = await openWs();

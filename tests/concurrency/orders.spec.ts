@@ -9,18 +9,22 @@ test.describe('concurrent orders', { tag: ['@concurrency', '@critical', '@funds'
     await hooks.pauseFeed();
   });
 
-  test('parallel buys never spend more than the available funds', async ({ loginAs, db }) => {
-    const trader = await loginAs(users.lowfunds.username);
-    // Each order blocks 62.50; lowfunds has 500.00, so exactly 8 fit.
-    const responses = await Promise.all(
-      Array.from({ length: 12 }, () => trader.placeOrder(orders.limitBuy('SOLR', 1, 6250))),
-    );
-    const statuses = responses.map((r) => r.status());
+  test(
+    'parallel buys never spend more than the available funds',
+    { tag: '@bug-no-row-lock' },
+    async ({ loginAs, db }) => {
+      const trader = await loginAs(users.lowfunds.username);
+      // Each order blocks 62.50; lowfunds has 500.00, so exactly 8 fit.
+      const responses = await Promise.all(
+        Array.from({ length: 12 }, () => trader.placeOrder(orders.limitBuy('SOLR', 1, 6250))),
+      );
+      const statuses = responses.map((r) => r.status());
 
-    expect(statuses.filter((s) => s === 201).length, `statuses: ${statuses}`).toBe(8);
-    expect(statuses.filter((s) => s === 422).length, `statuses: ${statuses}`).toBe(4);
-    expect(await db.funds(users.lowfunds.username)).toEqual({ available: 0, blocked: 50_000 });
-  });
+      expect(statuses.filter((s) => s === 201).length, `statuses: ${statuses}`).toBe(8);
+      expect(statuses.filter((s) => s === 422).length, `statuses: ${statuses}`).toBe(4);
+      expect(await db.funds(users.lowfunds.username)).toEqual({ available: 0, blocked: 50_000 });
+    },
+  );
 
   test('parallel cancels of one order succeed once and release the block once', async ({
     loginAs,
@@ -40,25 +44,29 @@ test.describe('concurrent orders', { tag: ['@concurrency', '@critical', '@funds'
     });
   });
 
-  test('parallel sells never sell more shares than held', async ({ loginAs, db }) => {
-    const holder = await loginAs(users.holder1.username);
-    // holder1 holds 10 NOVX; 8 sells of 2 means exactly 5 can execute.
-    const responses = await Promise.all(
-      Array.from({ length: 8 }, () => holder.placeOrder(orders.marketSell('NOVX', 2))),
-    );
-    const statuses = responses.map((r) => r.status());
+  test(
+    'parallel sells never sell more shares than held',
+    { tag: '@bug-no-row-lock' },
+    async ({ loginAs, db }) => {
+      const holder = await loginAs(users.holder1.username);
+      // holder1 holds 10 NOVX; 8 sells of 2 means exactly 5 can execute.
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () => holder.placeOrder(orders.marketSell('NOVX', 2))),
+      );
+      const statuses = responses.map((r) => r.status());
 
-    expect(statuses.filter((s) => s === 201).length, `statuses: ${statuses}`).toBe(5);
-    // The rest must be clean business rejections, not server errors from a failed update.
-    const rejected = responses.filter((r) => r.status() === 422);
-    expect(rejected.length, `statuses: ${statuses}`).toBe(3);
-    for (const res of rejected) {
-      expect((await res.json()).error).toBe('insufficient holdings: selling 2 NOVX, sellable 0');
-    }
-    expect((await db.holding(users.holder1.username, 'NOVX'))!.qty).toBe(0);
-    const ledger = await db.fundsLedger(users.holder1.username, users.holder1.availablePaise);
-    expect(ledger.actual).toBe(ledger.expected);
-  });
+      expect(statuses.filter((s) => s === 201).length, `statuses: ${statuses}`).toBe(5);
+      // The rest must be clean business rejections, not server errors from a failed update.
+      const rejected = responses.filter((r) => r.status() === 422);
+      expect(rejected.length, `statuses: ${statuses}`).toBe(3);
+      for (const res of rejected) {
+        expect((await res.json()).error).toBe('insufficient holdings: selling 2 NOVX, sellable 0');
+      }
+      expect((await db.holding(users.holder1.username, 'NOVX'))!.qty).toBe(0);
+      const ledger = await db.fundsLedger(users.holder1.username, users.holder1.availablePaise);
+      expect(ledger.actual).toBe(ledger.expected);
+    },
+  );
 
   test('cancel racing with execution ends in exactly one outcome', async ({
     loginAs,

@@ -15,7 +15,7 @@ test.describe('orders page', { tag: ['@ui', '@orders'] }, () => {
   test(
     'cancelling an open order from the table releases the funds',
     {
-      tag: ['@smoke', '@critical', '@funds'],
+      tag: ['@bug-cancel-no-release', '@smoke', '@critical', '@funds'],
     },
     async ({ loginAs, ordersPage }) => {
       const trader = await loginAs(users.trader1.username);
