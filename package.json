@@ -10,9 +10,9 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "format": "prettier --write app docs tests README.md \"*.{js,ts,json,yml}\"",
-    "format:check": "prettier --check app docs tests README.md \"*.{js,ts,json,yml}\"",
-    "typecheck": "tsc -p app --noEmit && tsc -p tests --noEmit",
+    "format": "prettier --write app docs tests tools perf README.md \"*.{js,ts,json,yml}\"",
+    "format:check": "prettier --check app docs tests tools perf README.md \"*.{js,ts,json,yml}\"",
+    "typecheck": "tsc -p app --noEmit && tsc -p tests --noEmit && tsc -p tools --noEmit",
     "db:migrate": "npm run migrate -w app",
     "db:seed": "npm run seed -w app",
     "dev": "npm run dev -w app",
@@ -22,7 +22,11 @@
     "test:critical": "playwright test --grep @critical",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui",
-    "test:unit": "playwright test --project=unit"
+    "test:unit": "playwright test --project=unit",
+    "bug-hunt": "tsx tools/bug-hunt/run.ts",
+    "perf:smoke": "docker compose run --rm k6 run /perf/smoke.js",
+    "perf:load": "docker compose run --rm k6 run /perf/load.js",
+    "perf:ws": "docker compose run --rm k6 run /perf/ws.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
