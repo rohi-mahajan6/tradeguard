@@ -15,7 +15,8 @@
     "typecheck": "tsc -p app --noEmit",
     "db:migrate": "npm run migrate -w app",
     "db:seed": "npm run seed -w app",
-    "dev": "npm run dev -w app"
+    "dev": "npm run dev -w app",
+    "watch-ticks": "npm run watch-ticks -w app --"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
