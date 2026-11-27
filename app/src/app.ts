@@ -2,7 +2,9 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { authRouter } from './routes/auth.js';
+import { marketRouter } from './routes/market.js';
 import { testHooksRouter } from './routes/testHooks.js';
+import { isFeedRunning } from './services/priceFeed.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -10,10 +12,11 @@ export function createApp(): express.Express {
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', feed: isFeedRunning() ? 'running' : 'paused' });
   });
 
   app.use(authRouter);
+  app.use(marketRouter);
   if (config.testHooks) app.use(testHooksRouter);
 
   app.use((req, res) => {

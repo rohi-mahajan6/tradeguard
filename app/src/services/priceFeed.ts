@@ -1,0 +1,145 @@
+import type pg from 'pg';
+import { pool, withTransaction } from '../db/pool.js';
+import { circuitLimits, isOnTick, isWithinCircuit, nextPrice } from '../market/priceRules.js';
+
+const TICK_INTERVAL_MS = 1000;
+
+export type Tick = { symbol: string; ltp: number; seq: number; ts: string };
+
+export type SetPriceResult =
+  { ok: true; tick: Tick } | { ok: false; status: 400 | 404; error: string };
+
+type PriceRow = {
+  symbol: string;
+  ltp_paise: number;
+  seq: number;
+  updated_at: Date;
+};
+
+const listeners: ((tick: Tick) => void)[] = [];
+let timer: NodeJS.Timeout | undefined;
+let running = false;
+
+// Every price write and its broadcast run through this chain, one at a time. That keeps the
+// broadcast order the same as the commit order, so clients never see a symbol's seq go backwards.
+let writeChain: Promise<unknown> = Promise.resolve();
+function enqueue<T>(write: () => Promise<T>): Promise<T> {
+  const result = writeChain.then(write);
+  writeChain = result.catch(() => undefined);
+  return result;
+}
+
+function toTick(row: PriceRow): Tick {
+  return {
+    symbol: row.symbol,
+    ltp: row.ltp_paise,
+    seq: row.seq,
+    ts: row.updated_at.toISOString(),
+  };
+}
+
+function publish(ticks: Tick[]): void {
+  for (const tick of ticks) for (const listener of listeners) listener(tick);
+}
+
+async function savePrice(client: pg.PoolClient, symbol: string, ltpPaise: number): Promise<Tick> {
+  const { rows } = await client.query<PriceRow>(
+    `UPDATE prices SET ltp_paise = $2, seq = seq + 1, updated_at = now()
+     WHERE symbol = $1
+     RETURNING symbol, ltp_paise, seq, updated_at`,
+    [symbol, ltpPaise],
+  );
+  return toTick(rows[0]!);
+}
+
+async function moveAllPrices(): Promise<Tick[]> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<{
+      symbol: string;
+      ltp_paise: number;
+      tick_size_paise: number;
+      prev_close_paise: number;
+    }>(
+      `SELECT p.symbol, p.ltp_paise, i.tick_size_paise, i.prev_close_paise
+       FROM prices p JOIN instruments i USING (symbol)
+       ORDER BY p.symbol`,
+    );
+    const ticks: Tick[] = [];
+    for (const row of rows) {
+      const limits = circuitLimits(row.prev_close_paise, row.tick_size_paise);
+      const next = nextPrice(row.ltp_paise, row.tick_size_paise, limits);
+      ticks.push(await savePrice(client, row.symbol, next));
+    }
+    return ticks;
+  });
+}
+
+async function runTick(): Promise<void> {
+  try {
+    await enqueue(async () => publish(await moveAllPrices()));
+  } catch (err) {
+    console.error(`price feed tick failed: ${(err as Error).message}`);
+  }
+  if (running) timer = setTimeout(runTick, TICK_INTERVAL_MS);
+}
+
+export function onTick(listener: (tick: Tick) => void): void {
+  listeners.push(listener);
+}
+
+// A new tick is scheduled only after the previous one finishes, so a slow DB cannot stack ticks.
+export function resumeFeed(): void {
+  if (running) return;
+  running = true;
+  timer = setTimeout(runTick, TICK_INTERVAL_MS);
+}
+
+export function pauseFeed(): void {
+  running = false;
+  clearTimeout(timer);
+}
+
+export function isFeedRunning(): boolean {
+  return running;
+}
+
+export async function setPrice(symbol: string, ltpPaise: number): Promise<SetPriceResult> {
+  return enqueue(async () => {
+    const result = await withTransaction(async (client): Promise<SetPriceResult> => {
+      const { rows } = await client.query<{ tick_size_paise: number; prev_close_paise: number }>(
+        'SELECT tick_size_paise, prev_close_paise FROM instruments WHERE symbol = $1',
+        [symbol],
+      );
+      const instrument = rows[0];
+      if (!instrument) return { ok: false, status: 404, error: `unknown symbol ${symbol}` };
+
+      const tickSize = instrument.tick_size_paise;
+      const limits = circuitLimits(instrument.prev_close_paise, tickSize);
+      if (!isOnTick(ltpPaise, tickSize)) {
+        return {
+          ok: false,
+          status: 400,
+          error: `ltp ${ltpPaise} is not a multiple of tick size ${tickSize}`,
+        };
+      }
+      if (!isWithinCircuit(ltpPaise, limits)) {
+        return {
+          ok: false,
+          status: 400,
+          error: `ltp ${ltpPaise} is outside circuit ${limits.lower}-${limits.upper} for ${symbol}`,
+        };
+      }
+      return { ok: true, tick: await savePrice(client, symbol, ltpPaise) };
+    });
+    if (result.ok) publish([result.tick]);
+    return result;
+  });
+}
+
+export async function currentTicks(symbols: string[]): Promise<Tick[]> {
+  const { rows } = await pool.query<PriceRow>(
+    'SELECT symbol, ltp_paise, seq, updated_at FROM prices WHERE symbol = ANY($1) ORDER BY symbol',
+    [symbols],
+  );
+  return rows.map(toTick);
+}
