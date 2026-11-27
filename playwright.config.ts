@@ -17,7 +17,12 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   forbidOnly: !!process.env.CI,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // allure-results is turned into an HTML report in CI; locally the Playwright HTML report is enough.
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    ['allure-playwright', { resultsDir: 'allure-results' }],
+  ],
   use: {
     baseURL: process.env.APP_URL ?? 'http://localhost:3000',
   },
