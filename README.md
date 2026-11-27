@@ -7,12 +7,12 @@ row locks, and a browser UI.
 
 ## What is in here
 
-| Part                                                                   | Where                                                                |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| App: Express + TypeScript API, WebSocket feed, order matching          | `app/src`                                                            |
-| UI: plain HTML and JavaScript, every control has a `data-testid`       | `app/public`                                                         |
-| Tests: Playwright for API, WebSocket, DB, concurrency, UI and UI-to-DB | `tests`                                                              |
-| Design notes                                                           | `docs/architecture.md`, `docs/test-strategy.md`, `docs/decisions.md` |
+| Part                                                                         | Where                                                                |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| App: Express + TypeScript API, WebSocket feed, order matching                | `app/src`                                                            |
+| UI: plain HTML and JavaScript, every control has a `data-testid`             | `app/public`                                                         |
+| Tests: Playwright for unit, API, WebSocket, DB, concurrency, UI and UI-to-DB | `tests`                                                              |
+| Design notes                                                                 | `docs/architecture.md`, `docs/test-strategy.md`, `docs/decisions.md` |
 
 ## Running it
 
@@ -37,6 +37,7 @@ The app must be running (see above). Tests reset the database before each test.
 
 ```bash
 npm test                 # everything
+npm run test:unit        # pure functions, no app needed
 npm run test:api         # API, WebSocket and concurrency tests, no browser
 npm run test:ui          # UI and UI-to-DB tests in Chromium
 npm run test:smoke       # tests tagged @smoke
@@ -59,4 +60,9 @@ npm run lint && npm run format:check && npm run typecheck
 - Expected values (circuit limits, P&L, average prices) are worked out by hand in
   `tests/test-data`, not computed with the app's own code.
 
-These test hooks exist only when `TEST_HOOKS=true`.
+- After every test, SQL checks confirm the database still agrees with itself (funds, blocks,
+  order events, trades, holdings). Every API response and WebSocket message is checked against a
+  JSON Schema.
+
+These test hooks exist only when `TEST_HOOKS=true`. Each run also writes `allure-results/` for an
+Allure report.
