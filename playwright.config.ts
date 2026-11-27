@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 // Local runs read .env; CI sets the same variables directly, so a missing file is fine.
 try {
@@ -21,4 +21,19 @@ export default defineConfig({
   use: {
     baseURL: process.env.APP_URL ?? 'http://localhost:3000',
   },
+  projects: [
+    {
+      name: 'api',
+      testIgnore: ['ui/**', 'integration/**'],
+    },
+    {
+      name: 'ui',
+      testMatch: ['ui/**/*.spec.ts', 'integration/**/*.spec.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
+      },
+    },
+  ],
 });

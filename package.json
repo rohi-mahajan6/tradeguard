@@ -19,7 +19,9 @@
     "watch-ticks": "npm run watch-ticks -w app --",
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",
-    "test:critical": "playwright test --grep @critical"
+    "test:critical": "playwright test --grep @critical",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
