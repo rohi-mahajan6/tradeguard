@@ -21,7 +21,8 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:critical": "playwright test --grep @critical",
     "test:api": "playwright test --project=api",
-    "test:ui": "playwright test --project=ui"
+    "test:ui": "playwright test --project=ui",
+    "test:unit": "playwright test --project=unit"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

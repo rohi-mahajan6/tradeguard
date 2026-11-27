@@ -27,8 +27,13 @@ export default defineConfig({
   },
   projects: [
     {
+      // Pure functions only: no app, database or browser needed.
+      name: 'unit',
+      testMatch: 'unit/**/*.spec.ts',
+    },
+    {
       name: 'api',
-      testIgnore: ['ui/**', 'integration/**'],
+      testIgnore: ['unit/**', 'ui/**', 'integration/**'],
     },
     {
       name: 'ui',
