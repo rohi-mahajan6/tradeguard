@@ -13,7 +13,9 @@
     "format": "prettier --write app docs \"*.{js,json,yml}\"",
     "format:check": "prettier --check app docs \"*.{js,json,yml}\"",
     "typecheck": "tsc -p app --noEmit",
-    "db:migrate": "npm run migrate -w app"
+    "db:migrate": "npm run migrate -w app",
+    "db:seed": "npm run seed -w app",
+    "dev": "npm run dev -w app"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
