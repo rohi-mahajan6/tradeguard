@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { expectSchema } from './schema';
 
 export type Order = {
   id: number;
@@ -46,10 +47,10 @@ export class Trader {
     return this.request.post('/orders', { headers: this.headers, data: body });
   }
 
-  // Sends the body exactly as given, for broken JSON.
-  placeOrderRaw(body: string): Promise<APIResponse> {
+  // Sends the body exactly as given, for broken JSON or a wrong content type.
+  placeOrderRaw(body: string, contentType = 'application/json'): Promise<APIResponse> {
     return this.request.post('/orders', {
-      headers: { ...this.headers, 'Content-Type': 'application/json' },
+      headers: { ...this.headers, 'Content-Type': contentType },
       data: body,
     });
   }
@@ -61,7 +62,9 @@ export class Trader {
       res.status(),
       `${this.username} place ${JSON.stringify(body)}: ${await res.text()}`,
     ).toBe(201);
-    return res.json();
+    const order = await res.json();
+    expectSchema(order, 'order', `POST /orders for ${this.username}`);
+    return order;
   }
 
   cancelOrder(id: number | string): Promise<APIResponse> {
@@ -75,20 +78,28 @@ export class Trader {
   async order(id: number): Promise<Order> {
     const res = await this.getOrder(id);
     expect(res.status(), `get order ${id} for ${this.username}`).toBe(200);
-    return res.json();
+    const order = await res.json();
+    expectSchema(order, 'order', `GET /orders/${id}`);
+    return order;
   }
 
   async orders(): Promise<Order[]> {
-    return (await this.request.get('/orders', { headers: this.headers })).json();
+    const list = await (await this.request.get('/orders', { headers: this.headers })).json();
+    expectSchema(list, 'orders', `GET /orders for ${this.username}`);
+    return list;
   }
 
   async funds(): Promise<Funds> {
-    return (await (await this.request.get('/me', { headers: this.headers })).json()).funds;
+    const me = await (await this.request.get('/me', { headers: this.headers })).json();
+    expectSchema(me, 'me', `GET /me for ${this.username}`);
+    return me.funds;
   }
 
   async portfolio(): Promise<Portfolio> {
     const res = await this.request.get('/portfolio', { headers: this.headers });
     expect(res.status(), `portfolio for ${this.username}`).toBe(200);
-    return res.json();
+    const portfolio = await res.json();
+    expectSchema(portfolio, 'portfolio', `GET /portfolio for ${this.username}`);
+    return portfolio;
   }
 }

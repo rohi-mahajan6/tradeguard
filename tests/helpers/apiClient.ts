@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { env } from './env';
+import { expectSchema } from './schema';
 
 function bearer(token: string | undefined): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -23,7 +24,9 @@ export class ApiClient {
   async tokenFor(username: string, password = env.seedPassword): Promise<string> {
     const res = await this.login(username, password);
     expect(res.status(), `login as ${username}: ${await res.text()}`).toBe(200);
-    return (await res.json()).token;
+    const body = await res.json();
+    expectSchema(body, 'login', `login as ${username}`);
+    return body.token;
   }
 
   me(token?: string, headers: Record<string, string> = bearer(token)): Promise<APIResponse> {
@@ -41,7 +44,9 @@ export class ApiClient {
   async quoteOf(symbol: string): Promise<Quote> {
     const res = await this.quote(symbol);
     expect(res.status(), `quote for ${symbol}`).toBe(200);
-    return res.json();
+    const quote = await res.json();
+    expectSchema(quote, 'quote', `GET /market/quote/${symbol}`);
+    return quote;
   }
 }
 

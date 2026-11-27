@@ -49,7 +49,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       clients.push(client);
       return client;
     });
-    for (const client of clients) client.close();
+    for (const client of clients) {
+      client.close();
+      expect(client.contractErrors, 'WebSocket messages that break the schema').toEqual([]);
+    }
   },
 
   // Logs in through the API (UI login is only exercised by the auth UI tests).

@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { schemaErrors } from './schema';
 
 export type TickMessage = { type: 'tick'; symbol: string; ltp: number; seq: number; ts: string };
 export type ServerMessage =
@@ -17,11 +18,16 @@ const DEFAULT_TIMEOUT_MS = 5000;
 export class WsClient {
   // Every message since connect, in arrival order. Tests read this to check ordering.
   readonly messages: ServerMessage[] = [];
+  // Messages that broke the wsMessage schema. Checked when the fixture closes the client, because
+  // throwing inside the socket handler would only crash the handler, not fail the test.
+  readonly contractErrors: string[] = [];
   private waiters: Waiter[] = [];
 
   private constructor(private readonly socket: WebSocket) {
     socket.on('message', (data) => {
       const msg = JSON.parse(data.toString()) as ServerMessage;
+      const errors = schemaErrors('wsMessage', msg);
+      if (errors.length) this.contractErrors.push(`${JSON.stringify(msg)}: ${errors.join('; ')}`);
       this.messages.push(msg);
       const index = this.messages.length - 1;
       this.waiters = this.waiters.filter((w) => {
