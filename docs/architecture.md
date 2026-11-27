@@ -50,6 +50,23 @@ flowchart LR
 | WebSocket server | Pushes ticks to clients that subscribed to a symbol.                                           |
 | Test hooks       | `/test/*` routes to reset data, set prices and pause the feed. Only on when `TEST_HOOKS=true`. |
 
+## HTTP API
+
+All money and prices are integer paise. Routes marked "token" need `Authorization: Bearer <jwt>`.
+
+| Method and path             | Auth  | What it does                                                                   |
+| --------------------------- | ----- | ------------------------------------------------------------------------------ |
+| `POST /auth/login`          |       | `{username, password}` returns `{token}`. 401 wrong credentials, 423 locked.   |
+| `GET /me`                   | token | User and funds (`availablePaise`, `blockedPaise`).                             |
+| `GET /market/instruments`   |       | Every symbol with circuit limits and current price.                            |
+| `GET /market/quote/:symbol` |       | One symbol. 404 if unknown.                                                    |
+| `POST /orders`              | token | Place an order. 201 accepted, 400 malformed (not saved), 422 rejected (saved). |
+| `GET /orders`               | token | My last 100 orders, newest first.                                              |
+| `GET /orders/:id`           | token | One of my orders. 404 for someone else's.                                      |
+| `POST /orders/:id/cancel`   | token | Cancel an OPEN or TRIGGER_PENDING order. 409 otherwise.                        |
+| `GET /portfolio`            | token | Positions with average price, LTP and P&L, plus totals.                        |
+| `POST /test/*`              |       | Test hooks, only when `TEST_HOOKS=true`. See below.                            |
+
 ## Placing an order (BUY LIMIT)
 
 ```mermaid

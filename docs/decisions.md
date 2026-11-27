@@ -128,3 +128,45 @@ the app's `circuitLimits` function.
 
 Why: if a test computes the expected value with the code under test, a bug in that code produces
 the same wrong answer on both sides and the test still passes.
+
+## 12. Order matching runs inside the price queue, and once more at placement
+
+After every price write (a feed tick or `/test/price`) the matching engine checks that symbol's
+live orders before the write is considered finished. A new LIMIT or SL order is also checked
+against the current price as soon as it is placed.
+
+Why: when `/test/price` returns, every order that price affects has already triggered or
+executed, so tests can assert straight away with no polling. Matching at placement means a BUY
+LIMIT at or above the market fills at once, as on a real exchange, instead of waiting for the
+next tick.
+
+Trade-off: a slow matching pass delays the next tick. With a few orders per symbol that is a few
+milliseconds.
+
+## 13. One lock order: funds row first, then the order row
+
+Placing, matching and cancelling all start by locking the user's `funds` row with
+`SELECT ... FOR UPDATE`, then lock the order row. The order status is re-read under the lock
+before anything changes.
+
+Why: the funds lock makes all of one user's order actions run one at a time, which is what keeps
+balances right under parallel requests. Taking the locks in the same order everywhere means two
+transactions can never wait on each other in a cycle, so there are no deadlocks. Re-reading the
+status under the lock is what stops a cancel and an execution from both succeeding.
+
+## 14. Sellable quantity counts open SELL orders
+
+A SELL is checked against held qty minus the qty already in OPEN or TRIGGER_PENDING SELL orders.
+No shares are moved or blocked until the sell executes.
+
+Why: without this, a user holding 10 could place two SELL orders of 10 and the second would fail
+only at execution time, with no clean rejection.
+
+## 15. SL trigger on the wrong side of the price is a 400, not a saved rejection
+
+A BUY SL with trigger above its price, or a SELL SL with trigger below its price, is answered with
+400 and not saved.
+
+Why: the order rules split failures into malformed input (400, not saved) and business-rule failures
+that depend on the account (422, saved as REJECTED). The trigger rule only looks at the request's
+own fields, like the tick and circuit checks, so it belongs with them.
