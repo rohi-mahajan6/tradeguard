@@ -77,3 +77,17 @@ Allure report.
 Every workflow uses standard GitHub runners and starts the app the same way as locally,
 with `docker compose up -d --build --wait`. GitHub Pages must be set to deploy from GitHub Actions
 (Settings, Pages, Source) before the nightly report can publish.
+
+## Performance
+
+k6 runs from a compose service, so it needs nothing installed beyond Docker. Start the app first.
+
+```bash
+npm run perf:smoke   # 1 user, 30 s, tight latency thresholds
+npm run perf:ws      # 50 WebSocket clients for 20 s, no client may see seq go backwards
+npm run perf:load    # market readers, traders sharing funds rows, and logins, for 70 s
+```
+
+Each script fails (exit code 99) when a threshold is crossed. The load test also checks after the run
+that every trader's funds came back to where they started, because a lost update is invisible in
+latency numbers.

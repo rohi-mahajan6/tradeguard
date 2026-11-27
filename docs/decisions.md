@@ -246,3 +246,21 @@ Keeping the PR run to `@smoke` and `@critical` keeps feedback under about ten mi
 Trade-off: Allure 3 is a Node package, so the report needs no Java, but it brings in older
 `glob` and `minimatch` versions with moderate advisories. It only reads our own result files in
 CI, so I accepted that rather than force-upgrade its dependencies.
+
+## 23. k6 runs in compose and checks money as well as speed
+
+The k6 scripts in `perf/` run in a `grafana/k6` container on the compose network, started with
+`--no-deps`. Thresholds are set per endpoint through a `name` tag. The load test ends with a
+`teardown` that checks every trader's funds are back to their starting balance, and the WebSocket
+test counts any seq that goes backwards.
+
+Why: running k6 in a container means the same command works on Windows and in CI with nothing to
+install. `--no-deps` matters: without it, `docker compose run` quietly recreated the app with the
+shell's settings, and a run meant for a bug toggle tested a healthy app instead. The money check
+exists because a fast response proves nothing about correctness: with `BUG_CANCEL_NO_RELEASE`
+every request still returned 200 while every trader's balance ended up blocked.
+
+Trade-off: the load test does not catch `BUG_NO_ROW_LOCK`. All funds updates are relative SQL
+(`available_paise = available_paise + $2`), so no update is lost; the missing lock only lets two
+requests both pass the funds check when a user is near their limit, and well-funded load users never
+get there. That race is covered by the concurrency tests, which aim at the limit on purpose.
