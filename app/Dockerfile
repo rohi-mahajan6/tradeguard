@@ -7,6 +7,7 @@ RUN npm ci -w app
 
 COPY app/tsconfig.json app/
 COPY app/src app/src
+COPY app/public app/public
 
 WORKDIR /repo/app
 EXPOSE 3000

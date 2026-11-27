@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
@@ -11,6 +12,8 @@ import { isFeedRunning } from './services/priceFeed.js';
 export function createApp(): express.Express {
   const app = express();
   app.use(express.json());
+  app.use(express.static(path.join(import.meta.dirname, '..', 'public')));
+  app.get('/', (_req, res) => res.redirect('/market.html'));
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');

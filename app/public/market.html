@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TradeGuard - Market</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <section>
+        <h2>Market watch</h2>
+        <p class="message" data-testid="feed-status">Connecting to price feed...</p>
+        <table data-testid="market-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Name</th>
+              <th class="num">LTP</th>
+              <th class="num">Change</th>
+              <th class="num">Change %</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Place order</h2>
+        <form data-testid="order-form">
+          <label>
+            Symbol
+            <select name="symbol" data-testid="order-symbol"></select>
+          </label>
+          <label>
+            Side
+            <select name="side" data-testid="order-side">
+              <option value="BUY">BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+          </label>
+          <label>
+            Type
+            <select name="type" data-testid="order-type">
+              <option value="LIMIT">LIMIT</option>
+              <option value="MARKET">MARKET</option>
+              <option value="SL">SL (stop-loss limit)</option>
+            </select>
+          </label>
+          <label>
+            Quantity
+            <input name="qty" inputmode="numeric" data-testid="order-qty" />
+          </label>
+          <label data-field="price">
+            Price (Rs)
+            <input name="price" inputmode="decimal" data-testid="order-price" />
+          </label>
+          <label data-field="trigger" class="hidden">
+            Trigger price (Rs)
+            <input name="triggerPrice" inputmode="decimal" data-testid="order-trigger" />
+          </label>
+          <button type="submit" class="primary" data-testid="order-submit">Place order</button>
+          <p class="message" role="status" data-testid="order-message"></p>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="/js/market.js"></script>
+  </body>
+</html>

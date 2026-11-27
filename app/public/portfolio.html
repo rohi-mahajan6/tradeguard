@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TradeGuard - Portfolio</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <section>
+        <h2>Portfolio</h2>
+        <p data-testid="portfolio-empty" class="hidden">No holdings yet.</p>
+        <table data-testid="portfolio-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th class="num">Qty</th>
+              <th class="num">Avg price</th>
+              <th class="num">LTP</th>
+              <th class="num">Unrealized P&amp;L</th>
+              <th class="num">Realized P&amp;L</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <th colspan="4">Total</th>
+              <th class="num" data-testid="total-unrealized"></th>
+              <th class="num" data-testid="total-realized"></th>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+    </main>
+    <script type="module" src="/js/portfolio.js"></script>
+  </body>
+</html>

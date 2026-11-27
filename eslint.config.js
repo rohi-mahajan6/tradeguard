@@ -25,6 +25,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['app/public/**/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     // Playwright fixtures must destructure their first argument, even when they use nothing: ({}, use).
     files: ['tests/**/*.ts'],
     rules: { 'no-empty-pattern': 'off' },
