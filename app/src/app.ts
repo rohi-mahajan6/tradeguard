@@ -3,6 +3,8 @@ import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { authRouter } from './routes/auth.js';
 import { marketRouter } from './routes/market.js';
+import { ordersRouter } from './routes/orders.js';
+import { portfolioRouter } from './routes/portfolio.js';
 import { testHooksRouter } from './routes/testHooks.js';
 import { isFeedRunning } from './services/priceFeed.js';
 
@@ -17,6 +19,8 @@ export function createApp(): express.Express {
 
   app.use(authRouter);
   app.use(marketRouter);
+  app.use(ordersRouter);
+  app.use(portfolioRouter);
   if (config.testHooks) app.use(testHooksRouter);
 
   app.use((req, res) => {
