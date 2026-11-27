@@ -1,5 +1,6 @@
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { activeBugs } from './bugs.js';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { authRouter } from './routes/auth.js';
@@ -17,7 +18,7 @@ export function createApp(): express.Express {
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', feed: isFeedRunning() ? 'running' : 'paused' });
+    res.json({ status: 'ok', feed: isFeedRunning() ? 'running' : 'paused', bugs: activeBugs() });
   });
 
   app.use(authRouter);

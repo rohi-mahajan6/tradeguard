@@ -1,4 +1,5 @@
 import { createApp } from './app.js';
+import { activeBugs } from './bugs.js';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { startMatching } from './services/matchingEngine.js';
@@ -7,6 +8,8 @@ import { startWsServer } from './ws/server.js';
 
 const server = createApp().listen(config.port, () => {
   console.log(`listening on port ${config.port} (test hooks ${config.testHooks ? 'on' : 'off'})`);
+  const active = activeBugs();
+  if (active.length) console.warn(`WARNING bug toggles on: ${active.join(', ')}`);
 });
 const wss = startWsServer(server);
 startMatching();

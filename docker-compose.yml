@@ -26,6 +26,13 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       TEST_HOOKS: ${TEST_HOOKS:-true}
       SEED_PASSWORD: ${SEED_PASSWORD:-Test@123}
+      BUG_DOUBLE_DEBIT: ${BUG_DOUBLE_DEBIT:-false}
+      BUG_NO_ROW_LOCK: ${BUG_NO_ROW_LOCK:-false}
+      BUG_STALE_PRICE: ${BUG_STALE_PRICE:-false}
+      BUG_OUT_OF_ORDER_TICKS: ${BUG_OUT_OF_ORDER_TICKS:-false}
+      BUG_PNL_ROUNDING: ${BUG_PNL_ROUNDING:-false}
+      BUG_TOKEN_NO_EXPIRY: ${BUG_TOKEN_NO_EXPIRY:-false}
+      BUG_CANCEL_NO_RELEASE: ${BUG_CANCEL_NO_RELEASE:-false}
     ports:
       - '${PORT:-3000}:3000'
     depends_on:
