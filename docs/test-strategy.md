@@ -8,15 +8,18 @@ order lifecycle, price feed integrity, and behaviour under concurrent requests.
 
 ## Test levels
 
-| Level       | Tool                      | What it proves                                                  | Where               |
-| ----------- | ------------------------- | --------------------------------------------------------------- | ------------------- |
-| UI          | Playwright + page objects | Screens work and show the right values                          | `tests/ui`          |
-| API         | Playwright `request`      | Every endpoint: status codes, response schema, auth, validation | `tests/api`         |
-| DB          | `pg` helper inside tests  | The stored state is right, not just the response                | used across suites  |
-| Integration | Playwright + API + DB     | UI value == API value == DB value after an action               | `tests/integration` |
-| WebSocket   | `ws` client               | Subscriptions, seq ordering, staleness, reconnect               | `tests/websocket`   |
-| Concurrency | parallel API calls        | No lost updates or overspending under row locks                 | `tests/concurrency` |
-| Performance | k6                        | Latency and error rate under load for login, quote, place order | `perf/`             |
+| Level       | Tool                       | What it proves                                                     | Where               |
+| ----------- | -------------------------- | ------------------------------------------------------------------ | ------------------- |
+| Unit        | Playwright test runner     | Pure rules: tick, circuit, matching, average price, money format   | `tests/unit`        |
+| UI          | Playwright + page objects  | Screens work and show the right values                             | `tests/ui`          |
+| API         | Playwright `request`       | Every endpoint: status codes, response schema, auth, validation    | `tests/api`         |
+| DB          | `pg` helper inside tests   | The stored state is right, not just the response                   | used across suites  |
+| Invariants  | SQL checks after each test | Funds, blocks, events, trades and holdings agree with each other   | `tests/helpers`     |
+| Contract    | JSON Schema (ajv)          | Every response and WebSocket message has exactly the agreed fields | `tests/test-data`   |
+| Integration | Playwright + API + DB      | UI value == API value == DB value after an action                  | `tests/integration` |
+| WebSocket   | `ws` client                | Subscriptions, seq ordering, no stale symbols                      | `tests/websocket`   |
+| Concurrency | parallel API calls         | No lost updates or overspending under row locks                    | `tests/concurrency` |
+| Performance | k6                         | Latency and error rate under load for login, quote, place order    | `perf/`             |
 
 Most coverage sits at the API and DB levels because they are fast and stable. UI tests cover the
 main user journeys and anything that only exists in the UI (rendering, live updates, validation
@@ -60,7 +63,8 @@ catches is a gap in this strategy.
 
 ## Test data and isolation
 
-Every test starts from a known state, either `/test/reset` or a user that only one worker uses.
+Every test starts from a known state: an auto fixture calls `/test/reset` before each test, and
+after each test it checks the database invariants in one consistent snapshot.
 Prices are set through `/test/price` with the feed paused when a test needs exact values. Test
 data lives in `tests/test-data/`.
 

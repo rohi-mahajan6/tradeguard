@@ -200,3 +200,35 @@ changed.
 Why: redrawing the table every second would detach a Cancel button while someone is clicking it,
 which shows up as flaky UI tests. Polling is simpler than pushing order updates over the
 WebSocket, and once a second is fast enough for a person reading the screen.
+
+## 19. Database invariants are checked after every test
+
+An auto fixture runs a set of SQL checks after each test: blocked funds equal the live orders'
+blocks, every status change is an allowed transition, the last event matches the order status,
+executed orders have exactly one trade, and funds and holdings can be rebuilt from the seed plus
+the trades. All checks read one `REPEATABLE READ` snapshot, so a tick committing mid-check cannot
+make good data look broken.
+
+Why: a test only checks the rows it thinks about. A bug that corrupts some other row, for example
+a double debit on a different user, would pass every assertion in that test. The invariants catch
+it in the test that caused it. `tests/api/db-invariants.spec.ts` corrupts data on purpose to prove
+each check fires.
+
+## 20. Responses are checked against JSON Schemas in the helpers
+
+Every success response the helpers read, and every WebSocket message, is validated with `ajv`
+against a schema in `tests/test-data/schemas.ts`. Schemas list every field as required and allow
+no extra fields.
+
+Why: putting the check in the helpers means every test checks the contract without saying so. A
+renamed field, a number sent as a string, or an internal field such as `userId` leaking into a
+response fails straight away.
+
+## 21. Unit tests use the same runner but no app
+
+Pure functions (price rules, order rules, the UI's money formatting) have unit tests in
+`tests/unit`, run by Playwright as their own project. They import plain `@playwright/test`, not
+the project fixtures, so they need no app, database or browser and run in about a second.
+
+Why: one runner and one report for every level. The "is the app up" check lives in a worker
+fixture rather than global setup, so unit tests can run with the app stopped.
