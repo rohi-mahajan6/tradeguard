@@ -25,6 +25,11 @@ export default tseslint.config(
     },
   },
   {
+    // k6 runs these in its own JS runtime, which provides __ENV.
+    files: ['perf/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly' } },
+  },
+  {
     files: ['app/public/**/*.js'],
     languageOptions: { globals: { ...globals.browser } },
   },

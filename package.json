@@ -24,9 +24,9 @@
     "test:ui": "playwright test --project=ui",
     "test:unit": "playwright test --project=unit",
     "bug-hunt": "tsx tools/bug-hunt/run.ts",
-    "perf:smoke": "docker compose run --rm k6 run /perf/smoke.js",
-    "perf:load": "docker compose run --rm k6 run /perf/load.js",
-    "perf:ws": "docker compose run --rm k6 run /perf/ws.js"
+    "perf:smoke": "docker compose run --rm --no-deps k6 run --quiet /perf/smoke.js",
+    "perf:load": "docker compose run --rm --no-deps k6 run --quiet /perf/load.js",
+    "perf:ws": "docker compose run --rm --no-deps k6 run --quiet /perf/ws.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

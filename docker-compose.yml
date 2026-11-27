@@ -51,5 +51,16 @@ services:
       timeout: 3s
       retries: 15
 
+  # Load tests. Only started on demand (npm run perf:smoke), never by a plain docker compose up.
+  # The scripts use --no-deps so a perf run never restarts the app it is measuring.
+  k6:
+    image: grafana/k6:1.4.0
+    profiles: [perf]
+    environment:
+      BASE_URL: http://app:3000
+      SEED_PASSWORD: ${SEED_PASSWORD:-Test@123}
+    volumes:
+      - ./perf:/perf:ro
+
 volumes:
   pgdata:
