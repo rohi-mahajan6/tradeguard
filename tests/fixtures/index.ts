@@ -3,6 +3,7 @@ import { ApiClient } from '../helpers/apiClient';
 import { DbClient } from '../helpers/dbClient';
 import { env } from '../helpers/env';
 import { TestHooks } from '../helpers/testHooks';
+import { Trader } from '../helpers/trader';
 import { WsClient } from '../helpers/wsClient';
 
 type TestFixtures = {
@@ -10,6 +11,7 @@ type TestFixtures = {
   hooks: TestHooks;
   cleanState: void;
   openWs: () => Promise<WsClient>;
+  loginAs: (username: string) => Promise<Trader>;
 };
 
 type WorkerFixtures = {
@@ -43,6 +45,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       return client;
     });
     for (const client of clients) client.close();
+  },
+
+  // Logs in through the API (UI login is only exercised by the auth UI tests).
+  loginAs: async ({ api, request }, use) => {
+    await use(async (username) => new Trader(request, username, await api.tokenFor(username)));
   },
 
   // One pool per worker, closed when the worker finishes.
