@@ -136,10 +136,18 @@ export async function setPrice(symbol: string, ltpPaise: number): Promise<SetPri
   });
 }
 
-export async function currentTicks(symbols: string[]): Promise<Tick[]> {
-  const { rows } = await pool.query<PriceRow>(
-    'SELECT symbol, ltp_paise, seq, updated_at FROM prices WHERE symbol = ANY($1) ORDER BY symbol',
-    [symbols],
-  );
-  return rows.map(toTick);
+// Runs in the write chain, so no price write can land between reading the snapshot and
+// deliver() adding the subscriber. The snapshot is then never older than the next live tick.
+export async function snapshotTicks(
+  symbols: string[],
+  deliver: (ticks: Tick[]) => void,
+): Promise<void> {
+  await enqueue(async () => {
+    const { rows } = await pool.query<PriceRow>(
+      `SELECT symbol, ltp_paise, seq, updated_at FROM prices
+       WHERE symbol = ANY($1) ORDER BY symbol`,
+      [symbols],
+    );
+    deliver(rows.map(toTick));
+  });
 }

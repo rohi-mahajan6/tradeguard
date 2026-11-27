@@ -2,10 +2,12 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { pauseFeed, resumeFeed } from './services/priceFeed.js';
+import { startWsServer } from './ws/server.js';
 
 const server = createApp().listen(config.port, () => {
   console.log(`listening on port ${config.port} (test hooks ${config.testHooks ? 'on' : 'off'})`);
 });
+const wss = startWsServer(server);
 resumeFeed();
 
 // docker compose stop sends SIGTERM. Without a handler, Node running as PID 1 ignores it
@@ -13,5 +15,8 @@ resumeFeed();
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down');
   pauseFeed();
+  // server.close waits for open connections, so WebSocket clients are closed first.
+  for (const client of wss.clients) client.terminate();
+  wss.close();
   server.close(() => void pool.end());
 });
