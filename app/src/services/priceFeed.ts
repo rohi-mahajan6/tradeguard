@@ -74,29 +74,48 @@ async function moveAllPrices(): Promise<Tick[]> {
   });
 }
 
+// A new tick is scheduled only after the previous one finishes, so a slow DB cannot stack ticks.
+function scheduleTick(): void {
+  timer = setTimeout(runTick, TICK_INTERVAL_MS);
+}
+
 async function runTick(): Promise<void> {
+  timer = undefined;
   try {
-    await enqueue(async () => publish(await moveAllPrices()));
+    await enqueue(async () => {
+      // The feed may have been paused while this tick waited in the queue.
+      if (running) publish(await moveAllPrices());
+    });
   } catch (err) {
     console.error(`price feed tick failed: ${(err as Error).message}`);
   }
-  if (running) timer = setTimeout(runTick, TICK_INTERVAL_MS);
+  // resumeFeed may already have scheduled the next tick while this one ran.
+  if (running && !timer) scheduleTick();
 }
 
 export function onTick(listener: (tick: Tick) => void): void {
   listeners.push(listener);
 }
 
-// A new tick is scheduled only after the previous one finishes, so a slow DB cannot stack ticks.
 export function resumeFeed(): void {
   if (running) return;
   running = true;
-  timer = setTimeout(runTick, TICK_INTERVAL_MS);
+  scheduleTick();
 }
 
-export function pauseFeed(): void {
+// Resolves only after any tick already in the queue has finished or been skipped,
+// so callers can rely on no feed tick arriving after this returns.
+export async function pauseFeed(): Promise<void> {
   running = false;
   clearTimeout(timer);
+  timer = undefined;
+  await enqueue(async () => undefined);
+}
+
+// Runs a write (such as the test reset) in the same queue as price writes,
+// so it cannot interleave with a tick or a snapshot.
+export function runInPriceQueue<T>(write: () => Promise<T>): Promise<T> {
+  return enqueue(write);
 }
 
 export function isFeedRunning(): boolean {

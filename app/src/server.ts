@@ -14,7 +14,7 @@ resumeFeed();
 // and Docker kills the container after 10 seconds.
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down');
-  pauseFeed();
+  void pauseFeed();
   // server.close waits for open connections, so WebSocket clients are closed first.
   for (const client of wss.clients) client.terminate();
   wss.close();
