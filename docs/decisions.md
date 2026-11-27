@@ -37,3 +37,47 @@ query the DB directly, so the app and the tests use the same SQL. An ORM would a
 have to explain without gaining much in an app this size.
 
 Trade-off: no automatic types from the schema. I write small TypeScript types for the rows I use.
+
+## 4. bcryptjs instead of bcrypt
+
+I hash passwords with `bcryptjs`, the pure JavaScript version.
+
+Why: `bcrypt` is a native module. It needs a compiler toolchain on Windows and a matching build
+in the Docker image and in CI. `bcryptjs` installs everywhere with no build step and produces the
+same hashes.
+
+Trade-off: it is slower than the native version. That only matters for login, and the seed
+hashes the shared test password once, not once per user.
+
+## 5. Account lockout after 5 failed logins
+
+The 5th wrong password locks the account and returns 423. A locked account returns 423 even with
+the right password. A successful login resets the counter. Only `/test/reset` unlocks.
+
+Why: lockout is a common requirement in trading apps and gives the auth tests a real rule to
+check, including a concurrency case. The login reads the user row with `SELECT ... FOR UPDATE`,
+so parallel wrong attempts are counted one at a time and the counter cannot skip past 5.
+
+An unknown username returns the same 401 as a wrong password, and still runs a bcrypt compare, so
+neither the response nor its timing shows which usernames exist.
+
+Trade-off: there is no automatic unlock after a timeout. That would need clock control in tests,
+and nothing else needs it yet.
+
+## 6. Test hooks are not mounted when TEST_HOOKS is off
+
+The `/test/*` router is only added to Express when `TEST_HOOKS=true`. With it off, the routes do
+not exist and return the normal 404.
+
+Why: a check inside each handler is easy to forget in a new hook. Not mounting the router at all
+means a missing check cannot expose a reset endpoint.
+
+## 7. TypeScript runs through tsx, with no build step
+
+The app runs with `tsx` locally and in Docker. There is no compiled `dist` folder.
+
+Why: this is a test target, not a production service. Skipping the build keeps the Dockerfile
+short and removes a whole class of "the build is stale" problems while I change the app.
+
+Trade-off: startup is a little slower because files are compiled on load. For an app this size it
+is under a second.
