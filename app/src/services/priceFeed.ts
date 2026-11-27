@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { bugs, STALE_SYMBOL } from '../bugs.js';
 import { pool, withTransaction } from '../db/pool.js';
 import { circuitLimits, isOnTick, isWithinCircuit, nextPrice } from '../market/priceRules.js';
 
@@ -69,12 +70,22 @@ async function moveAllPrices(): Promise<Tick[]> {
     );
     const ticks: Tick[] = [];
     for (const row of rows) {
+      if (bugs.stalePrice && row.symbol === STALE_SYMBOL) continue; // BUG_STALE_PRICE
       const limits = circuitLimits(row.prev_close_paise, row.tick_size_paise);
       const next = nextPrice(row.ltp_paise, row.tick_size_paise, limits);
       ticks.push(await savePrice(client, row.symbol, next));
     }
     return ticks;
   });
+}
+
+// BUG_OUT_OF_ORDER_TICKS: every 3rd feed tick of a symbol goes out with a seq 2 lower than the
+// one saved. The database stays right; only what clients receive is wrong.
+const feedTicksSent = new Map<string, number>();
+function withBrokenSeq(tick: Tick): Tick {
+  const count = (feedTicksSent.get(tick.symbol) ?? 0) + 1;
+  feedTicksSent.set(tick.symbol, count);
+  return count % 3 === 0 ? { ...tick, seq: tick.seq - 2 } : tick;
 }
 
 // A new tick is scheduled only after the previous one finishes, so a slow DB cannot stack ticks.
@@ -87,7 +98,9 @@ async function runTick(): Promise<void> {
   try {
     await enqueue(async () => {
       // The feed may have been paused while this tick waited in the queue.
-      if (running) await publish(await moveAllPrices());
+      if (!running) return;
+      const ticks = await moveAllPrices();
+      await publish(bugs.outOfOrderTicks ? ticks.map(withBrokenSeq) : ticks);
     });
   } catch (err) {
     console.error(`price feed tick failed: ${(err as Error).message}`);
