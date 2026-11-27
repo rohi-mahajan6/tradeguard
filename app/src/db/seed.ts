@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import type pg from 'pg';
 import { pool, withTransaction } from './pool.js';
 
-const SEED_PASSWORD = 'Test@123';
+const seedPassword = process.env.SEED_PASSWORD;
 
 const instruments = [
   { symbol: 'NOVX', name: 'Novex Industries', prevClosePaise: 125000 },
@@ -44,8 +44,9 @@ async function insertAll(client: pg.PoolClient): Promise<void> {
     ]);
   }
 
+  if (!seedPassword) throw new Error('missing required env var SEED_PASSWORD');
   // Hashed once: bcrypt is slow on purpose, and every seeded user shares the password.
-  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(seedPassword, 10);
   for (const u of users) {
     await client.query(
       `WITH new_user AS (

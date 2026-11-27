@@ -25,6 +25,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-local-only}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       TEST_HOOKS: ${TEST_HOOKS:-true}
+      SEED_PASSWORD: ${SEED_PASSWORD:-Test@123}
     ports:
       - '${PORT:-3000}:3000'
     depends_on:
