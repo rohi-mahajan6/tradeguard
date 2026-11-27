@@ -4,6 +4,8 @@
 //   npm run bug-hunt -- --full  the whole suite per toggle, to see everything each bug breaks
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { classify } from '../failure-classifier/classify';
+import { extractFailures, keyLines, type JsonReport } from '../failure-classifier/report';
 
 try {
   process.loadEnvFile('.env');
@@ -23,7 +25,7 @@ const TOGGLES = [
 const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
 const full = process.argv.includes('--full');
 
-type Failure = { title: string; error: string };
+type Failure = { title: string; error: string; category: string };
 type Result = { toggle: string; ran: number; failures: Failure[] };
 
 // BUG_DOUBLE_DEBIT -> @bug-double-debit
@@ -54,36 +56,6 @@ async function restartApp(toggle: string | undefined): Promise<void> {
   }
 }
 
-type JsonSuite = {
-  title: string;
-  specs: {
-    title: string;
-    file: string;
-    line: number;
-    ok: boolean;
-    tests: { results: { error?: { message?: string } }[] }[];
-  }[];
-  suites?: JsonSuite[];
-};
-
-function collect(suites: JsonSuite[], into: { ran: number; failures: Failure[] }): void {
-  for (const suite of suites) {
-    for (const spec of suite.specs) {
-      into.ran++;
-      if (spec.ok) continue;
-      const message = spec.tests[0]?.results[0]?.error?.message ?? 'no error message';
-      // The error line plus Expected / Received, which is usually enough to see what broke.
-      const lines = message.split('\n').map((l) => l.trim());
-      const useful = lines.filter((l, i) => i === 0 || /^(Expected|Received)/.test(l)).slice(0, 3);
-      into.failures.push({
-        title: `${spec.file}:${spec.line} ${spec.title}`,
-        error: useful.join(' | '),
-      });
-    }
-    collect(suite.suites ?? [], into);
-  }
-}
-
 async function hunt(toggle: string): Promise<Result> {
   await restartApp(toggle);
   const grep = full ? '' : `--grep "${tagFor(toggle)}\\b"`;
@@ -92,10 +64,19 @@ async function hunt(toggle: string): Promise<Result> {
     BUG_HUNT: '1',
     FORCE_COLOR: '0',
   });
-  const report = JSON.parse(pw.stdout) as { suites: JsonSuite[] };
-  const result = { toggle, ran: 0, failures: [] as Failure[] };
-  collect(report.suites, result);
-  return result;
+  const report = JSON.parse(pw.stdout) as JsonReport & {
+    stats: { expected: number; unexpected: number; flaky: number };
+  };
+  const { failures } = extractFailures(report);
+  return {
+    toggle,
+    ran: report.stats.expected + report.stats.unexpected + report.stats.flaky,
+    failures: failures.map(classify).map((c) => ({
+      title: `${c.file}:${c.line} ${c.title}`,
+      error: keyLines(c.message),
+      category: c.category,
+    })),
+  };
 }
 
 function summary(results: Result[]): string {
@@ -112,7 +93,7 @@ function summary(results: Result[]): string {
   for (const r of results) {
     lines.push('', `## ${r.toggle}`, '');
     if (!r.failures.length) lines.push('Not caught by any test.');
-    for (const f of r.failures) lines.push(`- ${f.title}`, `  - ${f.error}`);
+    for (const f of r.failures) lines.push(`- [${f.category}] ${f.title}`, `  - ${f.error}`);
   }
   return lines.join('\n') + '\n';
 }
