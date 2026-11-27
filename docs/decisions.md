@@ -170,3 +170,33 @@ A BUY SL with trigger above its price, or a SELL SL with trigger below its price
 Why: the order rules split failures into malformed input (400, not saved) and business-rule failures
 that depend on the account (422, saved as REJECTED). The trigger rule only looks at the request's
 own fields, like the tick and circuit checks, so it belongs with them.
+
+## 16. Plain HTML and vanilla JavaScript for the UI, with no build step
+
+The UI is four HTML pages and small ES modules in `app/public`, served by Express.
+
+Why: the UI is the thing under test, not the product. Plain modules load straight in the browser,
+so there is no bundler to configure and nothing to rebuild. Every interactive element has a
+`data-testid`, so the page objects never depend on layout or CSS classes.
+
+## 17. The token lives in localStorage, and UI tests inject it
+
+After login the UI stores the JWT in `localStorage`. UI tests log in through the API and pass the
+token to the browser with Playwright's `storageState`. Only `tests/ui/auth.spec.ts` uses the login
+form.
+
+Why: logging in through the form in every test is slow and makes every test fail when the login
+page breaks. One focused set of login tests is enough.
+
+Trade-off: `localStorage` can be read by any script on the page, so a real app would use an
+`HttpOnly` cookie. This app has no third-party scripts, and the simpler setup is easier to test.
+
+## 18. Pages poll the API every second and only redraw when the data changed
+
+The orders and portfolio pages refresh every second, because order status and P&L change when
+prices tick. They compare the new response with the last one and skip the redraw when nothing
+changed.
+
+Why: redrawing the table every second would detach a Cancel button while someone is clicking it,
+which shows up as flaky UI tests. Polling is simpler than pushing order updates over the
+WebSocket, and once a second is fast enough for a person reading the screen.

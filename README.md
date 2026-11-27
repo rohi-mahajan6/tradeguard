@@ -1,0 +1,62 @@
+# TradeGuard
+
+A small simulated stock trading app and the test automation I built around it. The symbols are
+fictional, prices come from a random walk and there is no real money. The app exists so the tests
+have something real to check: an HTTP API, a WebSocket price feed, money held in PostgreSQL under
+row locks, and a browser UI.
+
+## What is in here
+
+| Part                                                                   | Where                                                                |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| App: Express + TypeScript API, WebSocket feed, order matching          | `app/src`                                                            |
+| UI: plain HTML and JavaScript, every control has a `data-testid`       | `app/public`                                                         |
+| Tests: Playwright for API, WebSocket, DB, concurrency, UI and UI-to-DB | `tests`                                                              |
+| Design notes                                                           | `docs/architecture.md`, `docs/test-strategy.md`, `docs/decisions.md` |
+
+## Running it
+
+You need Node 22 or later and Docker.
+
+```bash
+cp .env.example .env
+npm ci
+npx playwright install chromium
+docker compose up -d --build --wait     # postgres + app on http://localhost:3000
+curl -X POST localhost:3000/test/reset  # seed users, instruments and prices
+```
+
+Open http://localhost:3000 and log in as `trader1`, `trader2`, `lowfunds` or `holder1`. The password
+is `SEED_PASSWORD` from `.env`.
+
+To watch live ticks in the terminal: `npm run watch-ticks -- NOVX ZENT`.
+
+## Running the tests
+
+The app must be running (see above). Tests reset the database before each test.
+
+```bash
+npm test                 # everything
+npm run test:api         # API, WebSocket and concurrency tests, no browser
+npm run test:ui          # UI and UI-to-DB tests in Chromium
+npm run test:smoke       # tests tagged @smoke
+npm run test:critical    # tests tagged @critical
+npx playwright show-report
+```
+
+Lint, formatting and type checks:
+
+```bash
+npm run lint && npm run format:check && npm run typecheck
+```
+
+## How the tests stay deterministic
+
+- `POST /test/reset` re-seeds the database before every test, and tests run one at a time.
+- `POST /test/feed/pause` stops the random price feed. `POST /test/price` sets an exact price, and
+  by the time it returns every order that price affects has already executed or triggered.
+- WebSocket waits resolve on the message itself. There are no fixed sleeps.
+- Expected values (circuit limits, P&L, average prices) are worked out by hand in
+  `tests/test-data`, not computed with the app's own code.
+
+These test hooks exist only when `TEST_HOOKS=true`.

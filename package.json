@@ -10,8 +10,8 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "format": "prettier --write app docs tests \"*.{js,ts,json,yml}\"",
-    "format:check": "prettier --check app docs tests \"*.{js,ts,json,yml}\"",
+    "format": "prettier --write app docs tests README.md \"*.{js,ts,json,yml}\"",
+    "format:check": "prettier --check app docs tests README.md \"*.{js,ts,json,yml}\"",
     "typecheck": "tsc -p app --noEmit && tsc -p tests --noEmit",
     "db:migrate": "npm run migrate -w app",
     "db:seed": "npm run seed -w app",
