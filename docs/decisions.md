@@ -107,3 +107,24 @@ defect `BUG_OUT_OF_ORDER_TICKS` simulates, so the real app must never do it by a
 Trade-off: this only works because there is one app process. With several instances I would need
 the ordering to come from the database, for example by publishing through Postgres
 `LISTEN/NOTIFY`.
+
+## 10. Tests run one at a time and reset before each test
+
+Playwright runs with one worker. An auto fixture calls `/test/reset` before every test, which
+re-seeds the database and restarts the price feed.
+
+Why: all tests share one database and one price feed. A reset in one worker would wipe data that a
+test in another worker is in the middle of using. One worker plus a reset per test means every test
+starts from the same state and no test depends on another. The whole suite takes under 30 seconds,
+so parallel runs would not buy much yet.
+
+Trade-off: the suite gets slower as it grows. When it does, I would give each worker its own users
+and symbols and only reset what that worker owns.
+
+## 11. Expected values in tests are written by hand
+
+The circuit limits in `tests/test-data/instruments.ts` are worked out by hand, not computed with
+the app's `circuitLimits` function.
+
+Why: if a test computes the expected value with the code under test, a bug in that code produces
+the same wrong answer on both sides and the test still passes.
