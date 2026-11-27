@@ -1,3 +1,4 @@
+import { bugs } from '../bugs.js';
 import { pool } from '../db/pool.js';
 
 export type Position = {
@@ -10,6 +11,8 @@ export type Position = {
 };
 
 export function unrealizedPnl(qty: number, avgPrice: number, ltp: number): number {
+  // BUG_PNL_ROUNDING: rounds the per-share gain to whole rupees before multiplying by qty.
+  if (bugs.pnlRounding) return Math.round((ltp - avgPrice) / 100) * 100 * qty;
   return (ltp - avgPrice) * qty;
 }
 
