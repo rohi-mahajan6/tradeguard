@@ -44,6 +44,22 @@ jobs:
         with:
           path: allure-report
 
+  performance:
+    # Its own runner and its own app, so load does not slow down or disturb the functional run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: start postgres and the app
+        run: docker compose up -d --build --wait
+      - name: k6 smoke
+        run: npm run perf:smoke
+      - name: k6 websocket fan-out
+        run: npm run perf:ws
+      - name: k6 mixed load
+        run: npm run perf:load
+
   publish-report:
     needs: full-suite
     # Publish even when tests failed: a red report is exactly the one people need to read.
