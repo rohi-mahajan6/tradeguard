@@ -181,6 +181,8 @@ test.describe('feed control', { tag: ['@ws', '@hooks'] }, () => {
       await novx.subscribe(['NOVX']);
       await zent.subscribe(['ZENT']);
       const snapshot = await novx.waitForTick('NOVX', 'NOVX snapshot');
+      // The snapshot follows the subscribed ack, so marking before it lands would count it below.
+      await zent.waitForTick('ZENT', 'ZENT snapshot');
 
       const from = novx.mark();
       const zentFrom = zent.mark();
